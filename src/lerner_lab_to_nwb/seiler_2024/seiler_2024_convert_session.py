@@ -12,6 +12,13 @@ from lerner_lab_to_nwb.seiler_2024 import Seiler2024NWBConverter, Seiler2024West
 
 SESSION_TIMEZONE = ZoneInfo("America/Chicago")
 
+# The early and late recordings are on the first and last days of RI60 or RR20 training
+PHOTOMETRY_STAGE_TO_DESCRIPTION = {
+    "early": "The lab's records mark this as the mouse's early fiber photometry recording.",
+    "late": "The lab's records mark this as the mouse's late fiber photometry recording.",
+    "neither": "The lab's records mark other recordings as the mouse's early and late fiber photometry recordings.",
+}
+
 
 def session_to_nwb(
     *,
@@ -27,6 +34,7 @@ def session_to_nwb(
         Literal["ChR2", "EYFP", "ChR2Scrambled", "NpHR", "NpHRScrambled", "Unknown"]
     ] = None,
     fiber_photometry_folder_path: Optional[Union[str, Path]] = None,
+    photometry_stage: Optional[Literal["early", "late", "neither"]] = None,
     second_fiber_photometry_folder_path: Optional[Union[str, Path]] = None,
     fiber_photometry_t2: Optional[float] = None,
     has_demodulated_commanded_voltages: bool = True,
@@ -63,6 +71,9 @@ def session_to_nwb(
         The optogenetic treatment, by default None for FP sessions.
     fiber_photometry_folder_path : Optional[Union[str, Path]], optional
         Path to the folder containing the fiber photometry data, by default None
+    photometry_stage : Optional[Literal["early", "late", "neither"]], optional
+        Whether the lab's records mark the fiber photometry recording as the mouse's early or late recording, or
+        as neither, by default None for sessions without fiber photometry.
     second_fiber_photometry_folder_path : Optional[Union[str, Path]], optional
         Path to the folder containing the second fiber photometry data if the data is split between 2 folders, by default None
     fiber_photometry_t2 : Optional[float], optional
@@ -219,6 +230,8 @@ def session_to_nwb(
             ". The behavioral events come from the TTLs that the fiber photometry system recorded, because no MedPC "
             "record of this session exists."
         )
+    if photometry_stage is not None:
+        session_description = f"{session_description.rstrip('.')}. {PHOTOMETRY_STAGE_TO_DESCRIPTION[photometry_stage]}"
     metadata["NWBFile"]["session_description"] = session_description
     nwbfile_path = output_dir_path / f"sub-{subject_id}_ses-{session_id}.nwb"
 
