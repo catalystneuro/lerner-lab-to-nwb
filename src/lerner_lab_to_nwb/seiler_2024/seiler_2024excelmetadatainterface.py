@@ -6,6 +6,27 @@ import pandas as pd
 from pathlib import Path
 
 
+def get_fiber_hemisphere_note(experiment: str, sheet_hemisphere: str | float) -> str:
+    """Describe where a mouse's fibers were implanted, from the sheet's "Hemisphere with DMS" column.
+
+    Photometry mice have a DMS fiber in the given hemisphere and a DLS fiber in the other. DLS Excitatory
+    mice have a single DLS fiber, whose side the sheet gives as "DLS-right" or "DLS-left". The other
+    optogenetics mice have a single DMS fiber, or DMS fibers in both hemispheres.
+    """
+    side = "" if pd.isna(sheet_hemisphere) else sheet_hemisphere.lower().removeprefix("dls-").strip()
+    if experiment == "Fiber Photometry":
+        if not side:
+            return "DMS and DLS fibers: hemispheres not recorded"
+        other_side = {"left": "right", "right": "left"}[side]
+        return f"DMS fiber: {side} hemisphere; DLS fiber: {other_side} hemisphere"
+    site = "DLS" if experiment == "DLS Excitatory" else "DMS"
+    if not side:
+        return f"{site} fiber: hemisphere not recorded"
+    if side == "both":
+        return f"{site} fibers: both hemispheres"
+    return f"{site} fiber: {side} hemisphere"
+
+
 class Seiler2024ExcelMetadataInterface(BaseDataInterface):
     """Excel Metadata interface for seiler_2024 conversion"""
 
@@ -58,7 +79,7 @@ class Seiler2024ExcelMetadataInterface(BaseDataInterface):
         if subject_df["Treatment"] == "Control":
             metadata["NWBFile"]["virus"] = "AAV5-EF1a-DIO-EYFP"
         metadata["NWBFile"]["notes"] = (
-            f'Hemisphere with DMS: {subject_df["Hemisphere with DMS"]}\n'
+            f'{get_fiber_hemisphere_note(subject_df["Experiment"], subject_df["Hemisphere with DMS"])}\n'
             f'Experiment: {subject_df["Experiment"]}\n'
             f'Behavior: {subject_df["Behavior"]}\n'
             f'Punishment Group: {str(subject_df["Punishment Group"]).replace("Resitant", "Resistant")}\n'
