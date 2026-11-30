@@ -123,6 +123,14 @@ TTL_ONLY_PHOTOMETRY_FOLDER_TO_RUN = {
     "Photo_89_247-190308-095258": ("03/08/19", "09:53:22", "Footshock Degradation Left"),
 }
 
+# Recordings that only appear in a mouse's subfolder of a Late folder, but whose date is not the late recording of the
+# mouse in the demographics sheet's phenotype tabs
+LATE_SUBFOLDER_PHOTOMETRY_FOLDER_TO_STAGE = {
+    "Photo_61_207-181017-105639": "early",  # the sheet's early date for 61.207
+    "Photo_63_207-181015-093910": "early",  # the sheet's early date for 63.207
+    "Photo_92_246-190228-132737": "neither",  # the sheet gives 02/27/19 as early and 03/19/19 as late for 92.246
+}
+
 
 def dataset_to_nwb(
     *,
@@ -431,6 +439,47 @@ def safe_session_to_nwb(*, session_to_nwb_kwargs: dict, exception_file_path: Uni
             f.write(traceback.format_exc())
 
 
+def get_photometry_folder_to_stage(photometry_path: Path) -> dict[str, str]:
+    """Get the training stage of each fiber photometry recording from the folder it is filed in.
+
+    Each experimental group folder holds an Early and a Late folder (spelled variously, ex. 'Late RI60' or 'late').
+    A Late folder can hold a subfolder per mouse with both its early and late recordings. A recording in an Early
+    folder is early, any other recording is late, except those in LATE_SUBFOLDER_PHOTOMETRY_FOLDER_TO_STAGE.
+
+    Parameters
+    ----------
+    photometry_path : Path
+        The path to the 'Photometry' folder of the FP Experiments.
+
+    Returns
+    -------
+    dict[str, str]
+        A dictionary mapping each fiber photometry folder name to 'early', 'late', or 'neither'.
+    """
+    folder_name_to_stages = {}
+    for experimental_group_path in photometry_path.iterdir():
+        if not experimental_group_path.is_dir():
+            continue
+        for experimental_subgroup in experimental_group_path.iterdir():
+            if not experimental_subgroup.is_dir():
+                continue
+            stage = experimental_subgroup.name.lower().split(" ")[0]
+            assert stage in ("early", "late"), f"Unexpected photometry subgroup folder: {experimental_subgroup}"
+            for path in experimental_subgroup.iterdir():
+                if path.name.startswith("Photo"):
+                    folder_name_to_stages.setdefault(path.name, set()).add(stage)
+                elif path.is_dir():
+                    for subfolder_path in path.iterdir():
+                        if subfolder_path.name.startswith("Photo"):
+                            folder_name_to_stages.setdefault(subfolder_path.name, set()).add(stage)
+    return {
+        folder_name: LATE_SUBFOLDER_PHOTOMETRY_FOLDER_TO_STAGE.get(
+            folder_name, "early" if "early" in stages else "late"
+        )
+        for folder_name, stages in folder_name_to_stages.items()
+    }
+
+
 def fp_to_nwb(
     *, data_dir_path: Path, output_dir_path: Path, start_variable: str, stub_test: bool = False, verbose: bool = True
 ):
@@ -530,6 +579,7 @@ def fp_to_nwb(
         "262.259.478": "262.478",
     }
     raw_file_to_info = get_raw_info(behavior_path)
+    photometry_folder_to_stage = get_photometry_folder_to_stage(photometry_path)
 
     # Iterate through file system to get necessary information for converting each session
     session_to_nwb_args_per_session: list[dict] = []  # Each dict contains the args for session_to_nwb for a session
@@ -562,6 +612,7 @@ def fp_to_nwb(
                         behavior_file_path=None,
                         ttl_msn=msn,
                         fiber_photometry_folder_path=fiber_photometry_folder_path,
+                        photometry_stage=photometry_folder_to_stage[fiber_photometry_folder_path.name],
                         subject_id=photometry_subject_id,
                         session_conditions={"Start Date": start_date, "Start Time": start_time},
                         start_variable=start_variable,
@@ -692,6 +743,7 @@ def fp_to_nwb(
                     output_dir_path=output_dir_path,
                     behavior_file_path=file,
                     fiber_photometry_folder_path=fiber_photometry_folder_path,
+                    photometry_stage=photometry_folder_to_stage[fiber_photometry_folder_path.name],
                     subject_id=photometry_subject_id,
                     session_conditions=session_conditions,
                     start_variable=start_variable,
