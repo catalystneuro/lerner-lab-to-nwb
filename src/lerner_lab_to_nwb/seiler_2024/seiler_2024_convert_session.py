@@ -19,6 +19,60 @@ PHOTOMETRY_STAGE_TO_DESCRIPTION = {
     "neither": "The lab's records mark other recordings as the mouse's early and late fiber photometry recordings.",
 }
 
+# Recordings whose TDT block covers more than the session's MedPC run
+FIBER_PHOTOMETRY_FOLDER_TO_DESCRIPTION = {
+    # https://github.com/catalystneuro/lerner-lab-to-nwb/issues/108 (5.5c)
+    "Photo_88_239-190219-140027": (
+        "The fiber photometry recording starts about 586 s before this session's MedPC run, and event times count from "
+        "the start of the recording. From about 24 to 564 s it covers a FOOD_RI 60 LEFT TTL run that was started by "
+        "mistake and is not converted as a session, and the TTLs of that run are kept: the 94 left nose pokes, 23 port "
+        "entries, 1 right nose poke and 1 right reward before 586 s belong to it."
+    ),
+}
+
+
+def get_session_description(
+    *,
+    msn_session_description: str,
+    fiber_photometry_folder_path: Optional[Union[str, Path]],
+    from_ttls: bool,
+    photometry_stage: Optional[Literal["early", "late", "neither"]],
+) -> str:
+    """Describe a session from its MedPC program, its fiber photometry recording and the lab's records.
+
+    Parameters
+    ----------
+    msn_session_description : str
+        The description of the session's MedPC program, from msn_to_session_description in the metadata.
+    fiber_photometry_folder_path : Optional[Union[str, Path]]
+        The session's fiber photometry folder, or None for a behavior-only session.
+    from_ttls : bool
+        Whether the behavioral events come from the fiber photometry TTLs.
+    photometry_stage : Optional[Literal["early", "late", "neither"]]
+        Whether the lab's records mark the recording as the mouse's early or late recording, or neither.
+
+    Returns
+    -------
+    str
+        The session description.
+    """
+    session_description = msn_session_description
+    if fiber_photometry_folder_path is None:
+        session_description = session_description.replace(" with concurrent fiber photometry", "")
+    if from_ttls:
+        session_description += (
+            ". The behavioral events come from the TTLs that the fiber photometry system recorded, because no MedPC "
+            "record of this session exists."
+        )
+    if photometry_stage is not None:
+        session_description = f"{session_description.rstrip('.')}. {PHOTOMETRY_STAGE_TO_DESCRIPTION[photometry_stage]}"
+    if fiber_photometry_folder_path is not None:
+        folder_name = Path(fiber_photometry_folder_path).name
+        if folder_name in FIBER_PHOTOMETRY_FOLDER_TO_DESCRIPTION:
+            folder_description = FIBER_PHOTOMETRY_FOLDER_TO_DESCRIPTION[folder_name]
+            session_description = f"{session_description.rstrip('.')}. {folder_description}"
+    return session_description
+
 
 def session_to_nwb(
     *,
@@ -222,17 +276,12 @@ def session_to_nwb(
         session_id = f"{experiment_type}-{experimental_group}-{optogenetic_treatment}-{session_start_time.isoformat().replace(':', '-')}"
     metadata["NWBFile"]["session_id"] = session_id
     metadata["NWBFile"]["session_start_time"] = session_start_time.replace(tzinfo=SESSION_TIMEZONE)
-    session_description = metadata["MedPC"]["msn_to_session_description"][msn]
-    if fiber_photometry_folder_path is None:
-        session_description = session_description.replace(" with concurrent fiber photometry", "")
-    if from_ttls:
-        session_description += (
-            ". The behavioral events come from the TTLs that the fiber photometry system recorded, because no MedPC "
-            "record of this session exists."
-        )
-    if photometry_stage is not None:
-        session_description = f"{session_description.rstrip('.')}. {PHOTOMETRY_STAGE_TO_DESCRIPTION[photometry_stage]}"
-    metadata["NWBFile"]["session_description"] = session_description
+    metadata["NWBFile"]["session_description"] = get_session_description(
+        msn_session_description=metadata["MedPC"]["msn_to_session_description"][msn],
+        fiber_photometry_folder_path=fiber_photometry_folder_path,
+        from_ttls=from_ttls,
+        photometry_stage=photometry_stage,
+    )
     nwbfile_path = output_dir_path / f"sub-{subject_id}_ses-{session_id}.nwb"
 
     if not from_csv and not from_ttls:
