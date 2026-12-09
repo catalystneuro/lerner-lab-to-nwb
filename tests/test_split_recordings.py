@@ -8,10 +8,13 @@ from lerner_lab_to_nwb.seiler_2024 import Seiler2024NWBConverter
 from lerner_lab_to_nwb.seiler_2024.seiler_2024fiberphotometryinterface import get_block_start_times
 
 
-def tdt_block(*, start_date: datetime, ttl_name_to_onsets: dict[str, list[float]]) -> StructType:
+def tdt_block(
+    *, start_date: datetime, ttl_name_to_onsets: dict[str, list[float]], blockname: str = "Photo_test"
+) -> StructType:
     block = StructType()
     block.info = StructType()
     block.info.start_date = start_date
+    block.info.blockname = blockname
     block.epocs = StructType()
     for ttl_name, onsets in ttl_name_to_onsets.items():
         block.epocs[ttl_name] = StructType()
@@ -73,3 +76,15 @@ class TestSeiler2024NWBConverter:
         left_nose_poke_times = converter.get_session_ttl_timestamps("LNnR", blocks, len_behavior=10)
         np.testing.assert_array_equal(left_reward_times, np.array([2712.0]))
         np.testing.assert_array_equal(left_nose_poke_times, np.array([2712.0, 2714.0]))
+
+    def test_nose_poke_ttl_of_88_239_is_kept_alone(self, converter):
+        # 88.239 on 2019-02-19: RNnR holds every rewarded nose poke but the first, a reward from the skipped run
+        blocks = [
+            tdt_block(
+                start_date=datetime(2019, 2, 19, 14, 0, 27),
+                ttl_name_to_onsets={"RNnR": [1.0, 2.0, 3.0, 5.0], "RNRW": [0.5, 3.0, 5.0]},
+                blockname="Photo_88_239-190219-140027",
+            )
+        ]
+        right_nose_poke_times = converter.get_session_ttl_timestamps("RNnR", blocks, len_behavior=6)
+        np.testing.assert_array_equal(right_nose_poke_times, np.array([1.0, 2.0, 3.0, 5.0]))

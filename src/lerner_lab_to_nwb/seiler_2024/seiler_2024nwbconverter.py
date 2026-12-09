@@ -199,6 +199,10 @@ class Seiler2024NWBConverter(NWBConverter):
                 for timestamp in tdt_photometry.epocs["PrtR"].onset:
                     ttl_timestamps.append(timestamp)
             ttl_timestamps = np.sort(ttl_timestamps)
+        elif ttl_name == "RNnR" and tdt_photometry.info.blockname == "Photo_88_239-190219-140027":
+            # RNnR holds the rewarded nose pokes, and RNRW also holds a reward from the skipped FOOD_RI 60 LEFT TTL run
+            # (https://github.com/catalystneuro/lerner-lab-to-nwb/issues/111)
+            ttl_timestamps = tdt_photometry.epocs[ttl_name].onset
         elif ttl_name == "RNnR" or ttl_name == "LNnR" and len(tdt_photometry.epocs[ttl_name].onset) != len_behavior:
             rewarded_ttl_name = ttl_name[:2] + "RW"  # RNRW or LNRW
             if rewarded_ttl_name in tdt_photometry.epocs.keys():
