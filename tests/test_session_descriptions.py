@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from pynwb import NWBHDF5IO
 
-from lerner_lab_to_nwb.seiler_2024.seiler_2024_convert_session import session_to_nwb
+from lerner_lab_to_nwb.seiler_2024.seiler_2024_convert_session import get_session_description, session_to_nwb
 
 
 @pytest.fixture
@@ -76,3 +76,20 @@ class TestSessionToNwb:
         with NWBHDF5IO(nwbfile_path, mode="r") as io:
             nwbfile = io.read()
             assert nwbfile.session_description == "FR1 Training, rewards delivered on left nose pokes"
+
+
+def test_get_session_description_of_88_239_left_run():
+    session_description = get_session_description(
+        msn_session_description="RI60 Training with concurrent fiber photometry, rewards delivered on right nose pokes",
+        fiber_photometry_folder_path="Delayed Punishment Resistant/Early/Photo_88_239-190219-140027",
+        from_ttls=False,
+        photometry_stage="early",
+    )
+    assert session_description == (
+        "RI60 Training with concurrent fiber photometry, rewards delivered on right nose pokes. The lab's records mark "
+        "this as the mouse's early fiber photometry recording. The fiber photometry recording starts about 586 s "
+        "before this session's MedPC run, and event times count from the start of the recording. From about 24 to "
+        "564 s it covers a FOOD_RI 60 LEFT TTL run that was started by mistake and is not converted as a session, and "
+        "the TTLs of that run are kept: the 94 left nose pokes, 23 port entries, 1 right nose poke and 1 right reward "
+        "before 586 s belong to it."
+    )
