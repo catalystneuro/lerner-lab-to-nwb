@@ -199,6 +199,10 @@ class Seiler2024NWBConverter(NWBConverter):
                 for timestamp in tdt_photometry.epocs["PrtR"].onset:
                     ttl_timestamps.append(timestamp)
             ttl_timestamps = np.sort(ttl_timestamps)
+        elif ttl_name == "RNnR" and tdt_photometry.info.blockname == "Photo_88_239-190219-140027":
+            # RNnR holds the rewarded nose pokes, and RNRW also holds a reward from the skipped FOOD_RI 60 LEFT TTL run
+            # (https://github.com/catalystneuro/lerner-lab-to-nwb/issues/111)
+            ttl_timestamps = tdt_photometry.epocs[ttl_name].onset
         elif ttl_name == "RNnR" or ttl_name == "LNnR" and len(tdt_photometry.epocs[ttl_name].onset) != len_behavior:
             rewarded_ttl_name = ttl_name[:2] + "RW"  # RNRW or LNRW
             if rewarded_ttl_name in tdt_photometry.epocs.keys():
@@ -213,13 +217,20 @@ class Seiler2024NWBConverter(NWBConverter):
                     ttl_timestamps.append(timestamp)
                 ttl_timestamps = np.sort(ttl_timestamps)
             else:  # TTLs and behavior do not match
-                nose_poke_onsets = tdt_photometry.epocs[ttl_name].onset
-                is_held = np.array(
-                    [np.any(np.abs(nose_poke_onsets - onset) <= 0.1) for onset in rewarded_onsets], dtype=bool
+                NnR_has_all_nose_pokes = all_close_contains(
+                    query_array=rewarded_onsets,
+                    target_array=tdt_photometry.epocs[ttl_name].onset,
+                    tolerance=0.1,
                 )
-                if is_held.sum() > len(rewarded_onsets) / 2:  # the TTL also carries the rewarded nose pokes
-                    rewarded_onsets = rewarded_onsets[~is_held]
-                ttl_timestamps = np.sort(np.concatenate([nose_poke_onsets, rewarded_onsets]))
+                if NnR_has_all_nose_pokes:
+                    ttl_timestamps = tdt_photometry.epocs[ttl_name].onset
+                else:
+                    ttl_timestamps = []
+                    for timestamp in tdt_photometry.epocs[ttl_name].onset:
+                        ttl_timestamps.append(timestamp)
+                    for timestamp in rewarded_onsets:
+                        ttl_timestamps.append(timestamp)
+                    ttl_timestamps = np.sort(ttl_timestamps)
         else:
             ttl_timestamps = tdt_photometry.epocs[ttl_name].onset
         return ttl_timestamps
@@ -269,3 +280,26 @@ def block_has_ttl(tdt_block, ttl_name: str) -> bool:
     if ttl_name == "PrtN":
         return "PrtN" in tdt_block.epocs.keys() or "PrtR" in tdt_block.epocs.keys()
     return ttl_name in tdt_block.epocs.keys()
+
+
+def all_close_contains(*, query_array: np.ndarray, target_array: np.ndarray, tolerance: float) -> bool:
+    """Check if all elements in query_array are present (up to some tolerance) in target_array.
+
+    Parameters
+    ----------
+    query_array : np.ndarray
+        The array to check.
+    target_array : np.ndarray
+        The array to check against.
+    tolerance : float
+        The tolerance for closeness.
+
+    Returns
+    -------
+    bool
+        Whether all elements in query_array are within tolerance of any element in target_array.
+    """
+    for query_element in query_array:
+        if np.min(np.abs(target_array - query_element)) > tolerance:
+            return False
+    return True
