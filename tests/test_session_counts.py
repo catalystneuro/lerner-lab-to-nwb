@@ -57,6 +57,9 @@ def test_counters_are_stored_without_timestamps(interface):
     metadata["MedPC"]["medpc_name_to_info_dict"] = {
         medpc_name: {"name": output_name, "is_array": True} for medpc_name, output_name in medpc_name_to_output_name.items()
     }
+    metadata["MedPC"]["Events"] = [
+        event for event in metadata["MedPC"]["Events"] if event["name"] in medpc_name_to_output_name.values()
+    ]
     metadata["MedPC"]["medpc_name_to_counter_name"] = metadata["MedPC"]["msn_to_medpc_name_to_counter_name"]["RR20Right"]
     nwbfile = mock_NWBFile()
     interface.add_to_nwbfile(nwbfile=nwbfile, metadata=metadata)

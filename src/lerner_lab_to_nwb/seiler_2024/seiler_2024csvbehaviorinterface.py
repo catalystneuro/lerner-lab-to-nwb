@@ -168,8 +168,6 @@ class Seiler2024CSVBehaviorInterface(BaseTemporalAlignmentInterface):
             "DurationOfPE": "duration_of_port_entry",
             "LeftNoseTs": "left_nose_poke_times",
             "RightNoseTs": "right_nose_poke_times",
-            "RightRewardTs": "right_reward_times",
-            "LeftRewardTs": "left_reward_times",
         }
         msn_to_medpc_name_to_output_name = metadata["MedPC"]["msn_to_medpc_name_to_output_name"]
         medpc_name_to_output_name = msn_to_medpc_name_to_output_name.get(metadata["Behavior"]["MSN"], {})
@@ -260,21 +258,16 @@ class Seiler2024CSVBehaviorInterface(BaseTemporalAlignmentInterface):
             )
             behavior_module.add(right_nose_poke_times)
 
-        # Left/Right Rewards -- Interleaved for most sessions
-        if len(session_dict["left_reward_times"]) > 0:
-            left_reward_times = Events(
-                name="left_reward_times",
-                description="Left Reward times",
-                timestamps=session_dict["left_reward_times"],
-            )
-            behavior_module.add(left_reward_times)
-        if len(session_dict["right_reward_times"]) > 0:
-            right_reward_times = Events(
-                name="right_reward_times",
-                description="Right Reward times",
-                timestamps=session_dict["right_reward_times"],
-            )
-            behavior_module.add(right_reward_times)
+        # Rewards -- left and right are interleaved for most sessions
+        event_name_to_description = {event["name"]: event["description"] for event in metadata["MedPC"]["Events"]}
+        for reward_name in (csv_name_to_dict_name["LeftRewardTs"], csv_name_to_dict_name["RightRewardTs"]):
+            if len(session_dict[reward_name]) > 0:
+                reward_times = Events(
+                    name=reward_name,
+                    description=event_name_to_description[reward_name],
+                    timestamps=session_dict[reward_name],
+                )
+                behavior_module.add(reward_times)
 
         # Footshock
         if "footshock_times" in session_dict and len(session_dict["footshock_times"]) > 0:

@@ -83,10 +83,14 @@ class Seiler2024OptogeneticInterface(BaseDataInterface):
 
     def add_to_nwbfile(self, nwbfile: NWBFile, metadata: dict):
         # Read stim times from medpc file or csv
+        reward_output_names = ("left_reward_times", "right_reward_times", "reward_times")
         if self.source_data["from_csv"]:
+            msn_to_medpc_name_to_output_name = metadata["MedPC"]["msn_to_medpc_name_to_output_name"]
+            medpc_name_to_output_name = msn_to_medpc_name_to_output_name.get(metadata["Behavior"]["MSN"], {})
+            # LeftRewardTs and RightRewardTs are MedPC arrays B and D
             csv_name_to_dict_name = {
-                "RightRewardTs": "right_reward_times",
-                "LeftRewardTs": "left_reward_times",
+                "LeftRewardTs": medpc_name_to_output_name.get("B", "left_reward_times"),
+                "RightRewardTs": medpc_name_to_output_name.get("D", "right_reward_times"),
             }
             session_dtypes = {
                 "Start Date": str,
@@ -107,7 +111,7 @@ class Seiler2024OptogeneticInterface(BaseDataInterface):
         else:
             msn = metadata["MedPC"]["MSN"]
             medpc_name_to_output_name = metadata["MedPC"]["msn_to_medpc_name_to_output_name"][msn]
-            opto_output_names = {"left_reward_times", "right_reward_times", "optogenetic_stimulation_times"}
+            opto_output_names = {*reward_output_names, "optogenetic_stimulation_times"}
             medpc_name_to_output_name = {
                 medpc_name: output_name
                 for medpc_name, output_name in medpc_name_to_output_name.items()
@@ -127,9 +131,8 @@ class Seiler2024OptogeneticInterface(BaseDataInterface):
             # The scrambled programs write the first stim to Z(1), so Z(0) is always 0
             stim_times = session_dict.pop("optogenetic_stimulation_times")[1:]
         else:  # otherwise, stim is delivered on either left or right reward -- usually interleaved
-            stim_times = np.sort(
-                np.concatenate([session_dict["left_reward_times"], session_dict["right_reward_times"]])
-            )
+            reward_names = [name for name in reward_output_names if name in session_dict]
+            stim_times = np.sort(np.concatenate([session_dict[name] for name in reward_names]))
         if len(stim_times) == 0:  # sessions without reward/stim times are skipped with a warning
             if self.verbose:
                 print(f"No optogenetic stimulation times found for {metadata['NWBFile']['session_id']}")
