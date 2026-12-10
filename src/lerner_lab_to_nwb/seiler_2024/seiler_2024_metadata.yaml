@@ -59,6 +59,8 @@ MedPC:
       description: Right nose poke times
     - name: right_reward_times
       description: Right reward times
+    - name: reward_times
+      description: Reward times, for programs whose rewards are not tied to a nose poke port
     - name: footshock_times
       description: Footshock times
   IntervalSeries:
@@ -77,6 +79,8 @@ MedPC:
       description: Number of right nose pokes counted by the MedPC program over the session
     - name: right_rewards
       description: Number of right rewards counted by the MedPC program over the session
+    - name: rewards
+      description: Number of rewards counted by the MedPC program over the session, for programs whose rewards are not tied to a nose poke port
     - name: reward_port_entries
       description: Number of reward port entries counted by the MedPC program over the session
 
@@ -85,14 +89,14 @@ MedPC:
       A: left_nose_poke_times
       B: left_reward_times
       C: right_nose_poke_times
-      D: right_reward_times
+      D: reward_times
       E: duration_of_port_entry
       G: reward_port_entry_times
     20sOmissions:
       A: left_nose_poke_times
       B: left_reward_times
       C: right_nose_poke_times
-      D: right_reward_times
+      D: reward_times
       E: duration_of_port_entry
       G: reward_port_entry_times
     FOOD_FR1 Habit Training TTL:
@@ -322,13 +326,13 @@ MedPC:
 
   msn_to_medpc_name_to_counter_name:
     20sOmissions_TTL:
-      O: right_rewards
+      O: rewards
       P: reward_port_entries
       R: right_nose_pokes
       S: left_rewards
       W: left_nose_pokes
     20sOmissions:
-      O: right_rewards
+      O: rewards
       P: reward_port_entries
       R: right_nose_pokes
       S: left_rewards
