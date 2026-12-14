@@ -19,6 +19,64 @@ PHOTOMETRY_STAGE_TO_DESCRIPTION = {
     "neither": "The lab's records mark other recordings as the mouse's early and late fiber photometry recordings.",
 }
 
+# On days when a mouse ran the footshock program more than once, the role of each run
+# (https://github.com/catalystneuro/lerner-lab-to-nwb/issues/116)
+FOOTSHOCK_RUN_ROLE_TO_DESCRIPTION = {
+    "probe": (
+        "The footshock program was run more than once on this day, and this is the only run that delivered "
+        "footshocks, so it is the footshock probe."
+    ),
+    "probe_by_sheet": (
+        "The footshock program was run more than once on this day, and an earlier run also delivered footshocks. "
+        "The shock count in the lab's records matches this run, so it is the footshock probe."
+    ),
+    "restart": (
+        "The footshock program was run more than once on this day. This run delivered no footshocks, and a later "
+        "run is the footshock probe."
+    ),
+    "superseded": (
+        "The footshock program was run more than once on this day. This run delivered footshocks, but the shock "
+        "count in the lab's records matches a later run, which is the footshock probe."
+    ),
+    "unknown": (
+        "The footshock program was run more than once on this day, and more than one run delivered footshocks. The "
+        "lab's records do not say which run is the footshock probe."
+    ),
+}
+
+# (subject ID, start date, start time) of each footshock run on those days: its role. A run that delivered no
+# footshocks is a restart, and the only run of the day that did is the probe. Where two runs delivered footshocks, the
+# probe is the run whose footshock count (MedPC Q) matches Shock Early or Shock Late in the demographics sheet.
+FOOTSHOCK_RUN_TO_ROLE = {
+    ("64.205", "10/18/18", "09:29:02"): "restart",
+    ("64.205", "10/18/18", "10:39:42"): "probe",
+    ("64.205", "11/13/18", "11:17:37"): "superseded",  # 27 footshocks
+    ("64.205", "11/13/18", "12:40:55"): "probe_by_sheet",  # 35 footshocks, DPR tab Shock Late 35
+    ("87.239", "03/04/19", "09:55:34"): "superseded",  # 15 footshocks
+    ("87.239", "03/04/19", "10:35:02"): "probe_by_sheet",  # 5 footshocks, DPR tab Shock Early 5
+    ("97.257", "04/18/19", "13:45:03"): "restart",
+    ("97.257", "04/18/19", "14:01:29"): "probe",
+    ("99.257", "05/07/19", "12:41:09"): "restart",
+    ("99.257", "05/07/19", "12:43:44"): "probe",
+    ("110.271", "06/25/19", "15:24:20"): "restart",
+    ("110.271", "06/25/19", "15:45:24"): "probe",
+    ("272.396", "07/08/20", "14:05:28"): "restart",
+    ("272.396", "07/08/20", "14:25:24"): "probe",
+    ("332.393", "07/13/20", "11:57:48"): "restart",
+    ("332.393", "07/13/20", "12:02:33"): "probe",
+    ("117.279", "07/10/19", "13:00:42"): "unknown",  # 3 footshocks
+    ("117.279", "07/10/19", "13:36:42"): "unknown",  # no footshocks
+    ("117.279", "07/10/19", "13:38:08"): "unknown",  # 11 footshocks
+    ("119.416", "11/03/20", "09:50:45"): "restart",
+    ("119.416", "11/03/20", "10:04:27"): "probe",
+    ("239.388", "07/13/20", "11:50:19"): "restart",
+    ("239.388", "07/13/20", "12:21:21"): "probe",
+    ("311.403", "09/15/20", "11:33:45"): "restart",
+    ("311.403", "09/15/20", "12:02:21"): "probe",
+    ("441.424", "11/28/20", "11:05:04"): "unknown",  # 10 footshocks
+    ("441.424", "11/28/20", "11:38:24"): "unknown",  # 26 footshocks
+}
+
 # Recordings whose TDT block covers more than the session's MedPC run
 FIBER_PHOTOMETRY_FOLDER_TO_DESCRIPTION = {
     # https://github.com/catalystneuro/lerner-lab-to-nwb/issues/108 (5.5c)
@@ -37,6 +95,7 @@ def get_session_description(
     fiber_photometry_folder_path: Optional[Union[str, Path]],
     from_ttls: bool,
     photometry_stage: Optional[Literal["early", "late", "neither"]],
+    footshock_run_role: Optional[Literal["probe", "probe_by_sheet", "restart", "superseded", "unknown"]] = None,
 ) -> str:
     """Describe a session from its MedPC program, its fiber photometry recording and the lab's records.
 
@@ -50,6 +109,9 @@ def get_session_description(
         Whether the behavioral events come from the fiber photometry TTLs.
     photometry_stage : Optional[Literal["early", "late", "neither"]]
         Whether the lab's records mark the recording as the mouse's early or late recording, or neither.
+    footshock_run_role : Optional[Literal["probe", "probe_by_sheet", "restart", "superseded", "unknown"]], optional
+        The role of the run on a day when the mouse ran the footshock program more than once, by default None for
+        other sessions.
 
     Returns
     -------
@@ -66,6 +128,9 @@ def get_session_description(
         )
     if photometry_stage is not None:
         session_description = f"{session_description.rstrip('.')}. {PHOTOMETRY_STAGE_TO_DESCRIPTION[photometry_stage]}"
+    if footshock_run_role is not None:
+        footshock_run_description = FOOTSHOCK_RUN_ROLE_TO_DESCRIPTION[footshock_run_role]
+        session_description = f"{session_description.rstrip('.')}. {footshock_run_description}"
     if fiber_photometry_folder_path is not None:
         folder_name = Path(fiber_photometry_folder_path).name
         if folder_name in FIBER_PHOTOMETRY_FOLDER_TO_DESCRIPTION:
@@ -281,6 +346,9 @@ def session_to_nwb(
         fiber_photometry_folder_path=fiber_photometry_folder_path,
         from_ttls=from_ttls,
         photometry_stage=photometry_stage,
+        footshock_run_role=FOOTSHOCK_RUN_TO_ROLE.get(
+            (subject_id, metadata[behavioral_metadata_key]["start_date"], metadata[behavioral_metadata_key]["start_time"])
+        ),
     )
     nwbfile_path = output_dir_path / f"sub-{subject_id}_ses-{session_id}.nwb"
 
