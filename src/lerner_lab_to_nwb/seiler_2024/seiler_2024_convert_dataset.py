@@ -121,6 +121,10 @@ TTL_ONLY_PHOTOMETRY_FOLDER_TO_RUN = {
     # 89.247's footshock probe on 03/08/19 (17 Sock TTLs). The only MedPC run of 89.247 that day is the probe test that
     # started at 10:59:10, after the recording ended (https://github.com/catalystneuro/lerner-lab-to-nwb/issues/106)
     "Photo_89_247-190308-095258": ("03/08/19", "09:53:22", "Footshock Degradation Left"),
+    # 99.257's early RR20 recording on 04/16/19. 99.257 has no MedPC run between RR10 on 04/12/19 and the footshock
+    # degradation on 04/17/19, and runs RR20_Right_AHJS from 04/18/19
+    # (https://github.com/catalystneuro/lerner-lab-to-nwb/issues/118)
+    "Photo_99_257-190416-125551": ("04/16/19", "12:56:24", "RR20_Right_AHJS"),
 }
 
 # Recordings that only appear in a mouse's subfolder of a Late folder, but whose date is not the late recording of the
@@ -562,6 +566,7 @@ def fp_to_nwb(
         "Photo_140_306-190809-121107",
         "Photo_271_396-200707-125117",
         "Photo_96_259-190417-160333",
+        "Photo_99_257-190416-125551",
         "Photo_97_257-190417-134643",
         "Photo_97_257-190506-120133",
         "Photo_98_257-190424-114024",
@@ -665,11 +670,6 @@ def fp_to_nwb(
                     (
                         photometry_subject_id == "334.394" and photometry_start_date == "07/21/20"
                     )  # Skipping this session bc photometry data is corrupted
-                    or (
-                        photometry_subject_id == "99.257"
-                        and photometry_start_date == "04/16/19"
-                        # Skipping this session bc missing behavior data
-                    )
                     or (
                         photometry_subject_id == "64.205"
                         and photometry_start_date == "10/17/18"
