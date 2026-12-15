@@ -141,6 +141,51 @@ class TestFpToNwb:
         assert no_port_entry_duration_sessions == set()
 
 
+@pytest.fixture
+def rr20_data_dir_path(tmp_path) -> Path:
+    fp_path = tmp_path / "FP Experiments"
+    for long_name in ["Delayed Punishment Resistant", "Punishment Resistant", "Punishment Sensitive", "RR20"]:
+        (fp_path / "Photometry" / long_name).mkdir(parents=True)
+    for experimental_group in ["DPR", "PR", "PS", "RR20"]:
+        (fp_path / "Behavior" / experimental_group).mkdir(parents=True)
+    (fp_path / "Behavior" / "MEDPC_RawFilesbyDate").mkdir()
+    (fp_path / "Photometry" / "RR20" / "Early" / "Photo_99_257-190416-125551").mkdir(parents=True)
+    # 99.257's MedPC runs jump from RR10 on 04/12/19 to the footshock degradation on 04/17/19
+    footshock_degradation = medpc_run(
+        subject="99.257",
+        box="1",
+        start_date="04/17/19",
+        start_time="14:56:28",
+        msn="Footshock Degradation right",
+        left_nose_poke_time=15.95,
+    )
+    (fp_path / "Behavior" / "RR20" / "99.257").mkdir()
+    (fp_path / "Behavior" / "RR20" / "99.257" / "99.257").write_text("\n" + footshock_degradation)
+    return tmp_path
+
+
+class TestRR20EarlyRecordingWithoutMedPC:
+    def test_is_converted_from_its_ttls(self, rr20_data_dir_path, tmp_path):
+        session_to_nwb_args_per_session = fp_to_nwb(
+            data_dir_path=rr20_data_dir_path,
+            output_dir_path=tmp_path / "nwb",
+            start_variable="Start Date",
+            verbose=False,
+        )
+        photometry_sessions = [
+            args for args in session_to_nwb_args_per_session if "fiber_photometry_folder_path" in args
+        ]
+        assert len(photometry_sessions) == 1
+        photometry_session = photometry_sessions[0]
+        assert photometry_session["fiber_photometry_folder_path"].name == "Photo_99_257-190416-125551"
+        assert photometry_session["behavior_file_path"] is None
+        assert photometry_session["ttl_msn"] == "RR20_Right_AHJS"
+        assert photometry_session["session_conditions"] == {"Start Date": "04/16/19", "Start Time": "12:56:24"}
+        assert photometry_session["photometry_stage"] == "early"
+        assert photometry_session["experimental_group"] == "RR20"
+        assert photometry_session["has_demodulated_commanded_voltages"] is False
+
+
 class TestTTLBehavior:
     @pytest.fixture
     def metadata(self) -> dict:
