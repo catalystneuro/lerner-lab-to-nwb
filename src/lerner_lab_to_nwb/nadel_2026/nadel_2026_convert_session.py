@@ -95,6 +95,7 @@ def session_to_nwb(
     editable_metadata = load_dict_from_file(Path(__file__).parent / "nadel_2026_metadata.yaml")
     interfaces = {}
     run_modes = {}
+    run_cell_ids = {}
     run_holding_currents = {}
     electrodes_metadata = {}
     cells_metadata = {}
@@ -127,12 +128,12 @@ def session_to_nwb(
                     stimulus_channel_name = channel_name
             interfaces[f"{cell.cell_folder}/{file_path.stem}"] = WaveSurferIntracellularInterface(
                 file_path=file_path,
-                cell_id=cell.cell_id,
                 stimulus_channel_name=stimulus_channel_name,
                 reconstruct_stimulus=mode != "izero",
                 metadata_key=file_path.stem,
             )
             run_modes[file_path.stem] = mode
+            run_cell_ids[file_path.stem] = cell.cell_id
             holding_current = held_run_currents.get(file_path.name, np.nan)
             if not np.isnan(holding_current):
                 run_holding_currents[file_path.stem] = float(holding_current)
@@ -210,6 +211,8 @@ def session_to_nwb(
         "amplifier."
     )
     for run_label, series_metadata in metadata["Icephys"]["PatchClampSeries"].items():
+        # The runs of a cell share the cell's electrode
+        series_metadata["electrode_metadata_key"] = run_cell_ids[run_label]
         if run_label in run_holding_currents:
             series_metadata["bias_current"] = run_holding_currents[run_label] * 1e-12
     for registry in ("PatchClampStimulusSeries", "PatchClampStimulusTemplateSeries"):

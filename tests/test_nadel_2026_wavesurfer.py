@@ -55,7 +55,7 @@ def write_wavesurfer_file(
         header["ClockAtRunStart"] = np.array(clock_at_run_start, dtype=float).reshape(-1, 1)
         header["AbsoluteProtocolFileName"] = strings([f"R:\\protocols\\{protocol_name}.cfg"])
         header["AreSweepsFiniteDuration"] = number(1)
-        header["StimulationUsesAcquisitionTrigger"] = number(1)
+        header["Triggering/StimulationUsesAcquisitionTriggerScheme"] = number(1)
         header["SweepDuration"] = number(SWEEP_DURATION)
         electrode = header.create_group("Ephys/ElectrodeManager/Electrodes/element1")
         for field, value in dict(
@@ -138,13 +138,11 @@ def converter(current_clamp_file_path, voltage_clamp_file_path) -> Nadel2026NWBC
         data_interfaces={
             "cell/m203_0571-0573": WaveSurferIntracellularInterface(
                 file_path=current_clamp_file_path,
-                cell_id="m203 s3c2",
                 reconstruct_stimulus=True,
                 metadata_key="m203_0571-0573",
             ),
             "cell/m203_0610": WaveSurferIntracellularInterface(
                 file_path=voltage_clamp_file_path,
-                cell_id="m203 s3c2",
                 reconstruct_stimulus=True,
                 metadata_key="m203_0610",
             ),
@@ -157,12 +155,16 @@ def metadata(converter) -> dict:
     """The converter's metadata for two runs on one cell, with the lab's log sheet entries."""
     metadata = converter.get_metadata()
     metadata["Devices"]["digitizer"] = dict(name="PCIe6323", description="National Instruments PCIe-6323 digitizer.")
-    metadata["Icephys"]["IntracellularElectrodes"]["m203 s3c2"].update(
+    metadata["Icephys"]["IntracellularElectrodes"]["m203 s3c2"] = dict(
         name="electrode_m203_s3c2",
         description="Patch pipette.",
+        device_metadata_key="axon_multiclamp",
+        cell_id="m203 s3c2",
         resistance="4.1 MOhm",
         initial_access_resistance="15.5 MOhm",
     )
+    for series_metadata in metadata["Icephys"]["PatchClampSeries"].values():
+        series_metadata["electrode_metadata_key"] = "m203 s3c2"
     metadata["Icephys"].update(
         Cells=dict(
             electrode_m203_s3c2=dict(

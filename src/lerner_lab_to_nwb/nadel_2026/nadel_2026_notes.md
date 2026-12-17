@@ -41,9 +41,9 @@ One NWB file per recording day (one mouse), `sub-<animal id>_ses-<date>.nwb`, 34
 
 - One `IntracellularElectrode` per cell, named `electrode_<cell id>`, with `cell_id`, `slice`, and `location`.
 - Each run (one WaveSurfer file) is one continuous `CurrentClampSeries`, `VoltageClampSeries`, or `IZeroClampSeries`
-  in acquisition, named by NeuroConv from the file stem (for example `CurrentClampSeriesM20305710581Electrode1`), with
-  a stimulus template in `/stimulus/templates` and, where the command was recorded, a stimulus in
-  `/stimulus/presentation`. Each sweep is a row of the intracellular recordings table that points at its samples of
+  in acquisition, named by NeuroConv from the file stem and the response channel (for example
+  `CurrentClampSeriesM2030571-0581Electrode1Voltage`), with one stimulus template per distinct command of the run in
+  `/stimulus/templates` and, where the command was recorded, a stimulus in `/stimulus/presentation`. Each sweep is a row of the intracellular recordings table that points at its samples of
   these series, and the `sequence` column holds the file stem. The gaps between sweeps make the timestamps irregular,
   so the series store per-sample timestamps.
 - Icephys tables: one intracellular recording and one simultaneous recording per sweep, one sequential recording per
@@ -63,8 +63,9 @@ One NWB file per recording day (one mouse), `sub-<animal id>_ses-<date>.nwb`, 34
 
 The WaveSurfer interface was written for this conversion and moved to NeuroConv. Until it is released, the
 requirements pin the NeuroConv branch or commit that has it. `Nadel2026NWBConverter` subclasses the WaveSurfer
-converter and adds the log sheet columns, the digitizer, and the external resources. Each run's interface is given
-its cell's id as `cell_id`, so the runs of a cell share one electrode.
+converter and adds the log sheet columns, the digitizer, and the external resources. WaveSurfer does not record
+the cell, so the conversion states one electrode per cell in the metadata and points each run's response series at
+its cell's electrode with `electrode_metadata_key`, so the runs of a cell share one electrode.
 
 ## Data decisions
 
